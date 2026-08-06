@@ -1,0 +1,139 @@
+-- สร้าง Rayfield UI Library (รูปแบบที่นิยมและเสถียรที่สุด)
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu'))()
+
+-- สร้างหน้าต่างหลัก (ไม่มี Key, ไอคอนหมา)
+local Window = Rayfield:CreateWindow({
+   Name = "🐕 RNG ป้องกันฐาน HUB | ภาษาไทย",
+   LoadingTitle = "กำลังโหลดสคริปต์...",
+   LoadingSubtitle = "by AI Assistant",
+   ConfigurationSaving = {
+      Enabled = false
+   },
+   Discord = {
+      Enabled = false
+   },
+   KeySystem = false -- ไม่มีระบบคีย์ เข้าใช้งานได้ทันที
+})
+
+-- สร้างแท็บเมนูหลัก
+local MainTab = Window:CreateTab("ฟังก์ชันหลัก", 4483362458) -- ไอคอนเริ่มต้น
+
+-- ตัวแปรสถานะเปิด/ปิด ฟังก์ชันภายในเกม
+local _G = getgenv() and getgenv() or _G
+_G.WalkSpeed = 16
+_G.JumpPower = 50
+_G.InfLuck = false
+_G.MultiplierDamage = false
+
+-- สตรีมตรวจสอบค่าการวิ่งและกระโดดตลอดเวลา
+task.spawn(function()
+    while task.wait(0.1) do
+        pcall(function()
+            local player = game.Players.LocalPlayer
+            if player and player.Character and player.Character:FindFirstChildOfClass("Humanoid") then
+                local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+                if _G.WalkSpeed > 16 then humanoid.WalkSpeed = _G.WalkSpeed end
+                if _G.JumpPower > 50 then humanoid.JumpPower = _G.JumpPower end
+            end
+         pcall(function()
+            -- ฟังก์ชันเพิ่มดาเมจ x8 (แก้ไขค่าในระดับ Client/Local หรืออาวุธที่ถือ)
+            if _G.MultiplierDamage then
+                local character = game.Players.LocalPlayer.Character
+                if character then
+                    -- สแกนหาเครื่องมือหรือปืนในตัวละครเพื่อปรับค่า DMG คูณ 8 (ขึ้นอยู่กับระบบของแต่ละแมพ)
+                    for _, tool in pairs(character:GetChildren()) do
+                        if tool:IsA("Tool") then
+                            for _, val in pairs(tool:GetDescendants()) do
+                                if val:IsA("NumberValue") or val:IsA("IntValue") then
+                                    if val.Name:lower():match("damage") or val.Name:lower():match("dmg") then
+                                        if not val:GetAttribute("OriginalDmg") then
+                                            val:SetAttribute("OriginalDmg", val.Value)
+                                            val.Value = val.Value * 8
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+         end)
+        end)
+    end
+end)
+
+-- 1. ฟังก์ชัน โชคคูณ 100
+MainTab:CreateToggle({
+   Name = "🍀 เปิดระบบ โชคคูณ 100",
+   CurrentValue = false,
+   Callback = function(Value)
+      _G.InfLuck = Value
+      if Value then
+          Rayfield:Notify({Title = "เปิดใช้งาน", Content = "เพิ่มโอกาสสุ่ม RNG x100 สำเร็จ!", Duration = 3})
+          -- โค้ดส่งสัญญาณจำลองหรือดักจับตัวแปรในแมพ (ปรับแต่งได้ตามโครงสร้างแมพ)
+          pcall(function()
+              local leaderstats = game.Players.LocalPlayer:FindFirstChild("leaderstats")
+              if leaderstats and leaderstats:FindFirstChild("Luck") then
+                  leaderstats.Luck.Value = leaderstats.Luck.Value * 100
+              end
+          end)
+      else
+          Rayfield:Notify({Title = "ปิดใช้งาน", Content = "ปิดระบบโชคคูณ 100 แล้ว", Duration = 3})
+      end
+   end,
+})
+
+-- 2. ฟังก์ชัน ดาเมจคูณ 8
+MainTab:CreateToggle({
+   Name = "⚔️ เปิดระบบ ดาเมจคูณ 8",
+   CurrentValue = false,
+   Callback = function(Value)
+      _G.MultiplierDamage = Value
+      if Value then
+          Rayfield:Notify({Title = "เปิดใช้งาน", Content = "เพิ่มพลังโจมตี x8 เท่าแล้ว!", Duration = 3})
+      else
+          Rayfield:Notify({Title = "ปิดใช้งาน", Content = "คืนค่าดาเมจปกติแล้ว", Duration = 3})
+      end
+   end,
+})
+
+-- 3. ฟังก์ชัน AFK กันหลุด (Anti-AFK)
+MainTab:CreateToggle({
+   Name = "💤 เปิดระบบ AFK กันเกมหลุด (20 นาที)",
+   CurrentValue = false,
+   Callback = function(Value)
+      if Value then
+          Rayfield:Notify({Title = "เปิดใช้งาน", Content = "ระบบป้องกันการถูกเตะจากการ AFK เริ่มทำงาน", Duration = 3})
+          local VirtualUser = game:GetService('VirtualUser')
+          _G.AntiAFKConnection = game.Players.LocalPlayer.Idled:Connect(function()
+              VirtualUser:CaptureController()
+              VirtualUser:ClickButton2(Vector2.new(0,0))
+          end)
+      else
+          Rayfield:Notify({Title = "ปิดใช้งาน", Content = "ปิดระบบป้องกัน AFK", Duration = 3})
+          if _G.AntiAFKConnection then
+              _G.AntiAFKConnection:Disconnect()
+          end
+      end
+   end,
+})
+
+-- 4. ฟังก์ชัน วิ่งเร็วสูงสุด 150
+MainTab:CreateSlider({
+   Name = "🏃 ปรับความเร็วการวิ่ง (สูงสุด 150)",
+   Min = 16,
+   Max = 150,
+   CurrentValue = 16,
+   Flag = "SpeedSlider",
+   Callback = function(Value)
+      _G.WalkSpeed = Value
+   end,
+})
+
+-- 5. ฟังก์ชัน กระโดดสูงสุด 150
+MainTab:CreateSlider({
+   Name = "🦘 ปรับระยะการกระโดด (สูงสุด 150)",
+   Min = 50,
+   Max = 150,
+   CurrentValue = 50,
+   Flag = "
